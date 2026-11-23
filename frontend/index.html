@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#eef1f7">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <title>备忘录 · 待办清单</title>
+</head>
+<body>
+  <!-- React 只认这一个挂载点：整棵组件树都渲染到它里面。
+       页面里为什么没有内容？因为内容由 React 运行时生成，不在 HTML 里写死。 -->
+  <div id="root"></div>
+
+  <noscript>这个页面需要启用 JavaScript 才能使用。</noscript>
+
+  <!-- Vite 的入口：开发时由 dev server 编译，构建时被替换成 dist/assets/ 下的打包文件 -->
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

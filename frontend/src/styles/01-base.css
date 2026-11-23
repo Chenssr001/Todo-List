@@ -1,0 +1,27 @@
+/* 01-base：重置与原生元素默认样式
+   最先加载，为后面的层提供统一的起点。 */
+
+/* 全局重置：去掉浏览器默认边距，宽度计算包含 padding 和 border */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+h1 {
+  font-size: 22px;
+  color: #222;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+/* 表单控件默认不继承字体，这里统一继承 */
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}

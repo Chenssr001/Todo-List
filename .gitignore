@@ -1,0 +1,19 @@
+# 数据库文件不提交：里面有真实的密码哈希和会话
+backend/data/
+
+# 前端依赖不提交（npm install 可以重装）；dist/ 要提交，Go 直接托管它
+frontend/node_modules/
+frontend/.vite/
+
+# 编译产物
+backend/*.exe
+backend/*.test
+backend-gin/*.exe
+backend-gin/*.test
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+prompt.md

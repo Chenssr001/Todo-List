@@ -1,0 +1,15 @@
+/* 02-layout：页面骨架层
+   只负责容器定位与留白，不写组件外观。 */
+
+/* 页面级布局容器：背景 / 字体 / 居中 / 留白都在它身上，body 不参与布局 */
+.container {
+  min-height: 100vh;          /* 撑满一屏高度，居中才有参照物 */
+  display: flex;
+  justify-content: center;    /* 水平居中 */
+  align-items: flex-start;    /* 垂直方向从顶部开始，内容多时自然往下长 */
+  padding: 40px 16px;
+  background: #f0f2f5;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 15px;
+  color: #333;
+}
