@@ -1,20 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#eef1f7">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <title>备忘录 · 待办清单</title>
-</head>
-<body>
-  <!-- React 只认这一个挂载点：整棵组件树都渲染到它里面。
-       页面里为什么没有内容？因为内容由 React 运行时生成，不在 HTML 里写死。 -->
-  <div id="root"></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>待办清单</title>
 
-  <noscript>这个页面需要启用 JavaScript 才能使用。</noscript>
+    <!-- 三张样式表，按层加载：先清零，再布局，最后组件 -->
+    <link rel="stylesheet" href="/style/01-base.css" />
+    <link rel="stylesheet" href="/style/02-layout.css" />
+    <link rel="stylesheet" href="/style/03-components.css" />
+  </head>
+  <body>
+    <!-- 一个空壳。React 会把界面画进这个 div，不再手写 HTML。 -->
+    <div id="root"></div>
 
-  <!-- Vite 的入口：开发时由 dev server 编译，构建时被替换成 dist/assets/ 下的打包文件 -->
-  <script type="module" src="/src/main.jsx"></script>
-</body>
+    <!-- type="module" 让浏览器按 ES 模块加载，Vite 才能做编译和热更新 -->
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>

@@ -1,0 +1,11 @@
+/* 第二层：布局。整页只有一层结构 —— 一个撑满屏幕的容器，内容居中。
+   body 不写任何属性，背景、字体、居中全部交给 .container。 */
+.container {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #eef1f5;
+  color: #1f2937;
+  font-family: system-ui, "Segoe UI", "Microsoft YaHei", sans-serif;
+}

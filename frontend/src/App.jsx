@@ -1,163 +1,138 @@
-// 应用外壳：状态、动作、条件渲染都在这里。
-//
-//   user 为 null → 登录 / 注册卡
-//   有 user      → 待办卡
-//
-// 组件只负责「长什么样」，所有请求和状态变化都收在这个文件里。
+import { useEffect, useState } from 'react'
 
-import { useEffect, useRef, useState } from 'react'
+// ---------- 接口层 ----------
+// 全项目只有这几行知道「后端长什么样」。
+// 组件只管说「我要一份清单」「我要加一条」，不参与拼 URL、查状态码、解析 JSON。
 
-import * as api from './api.js'
-import AuthCard from './components/AuthCard.jsx'
-import Toast from './components/Toast.jsx'
-import TodoCard from './components/TodoCard.jsx'
+async function request(url, options) {
+  const res = await fetch(url, options)
+
+  // fetch 只在网络故障时抛错，404 / 500 都算「收到响应」，必须自己看
+  if (!res.ok) throw new Error('HTTP ' + res.status)
+
+  // 204 是「成功但没有正文」（删除常用），硬解析 JSON 会报错
+  return res.status === 204 ? null : res.json()
+}
+
+function fetchMemos() {
+  return request('/api/memos')
+}
+
+function createMemo(title) {
+  return request('/api/memos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  })
+}
+
+// ---------- 组件 ----------
 
 export default function App() {
-  const [user, setUser] = useState(null)
-  const [items, setItems] = useState([])
-  const [authNotice, setAuthNotice] = useState('')
-  const [toast, setToast] = useState('')
-  const toastTimer = useRef(null)
+  const [text, setText] = useState('') // 输入框里正在打的字
+  const [items, setItems] = useState([]) // 待办清单，由后端提供
+  const [notice, setNotice] = useState('') // 出错时的提示
 
-  // 启动时问一次「我是谁」。
-  // 401 是正常分支（没登录过），不是故障；只有网络错误才需要提示。
+  // 派生值：不另开一个 state 存「未完成几条」，每次渲染现算。
+  const left = items.filter((item) => !item.done).length
+
+  // 页面打开时，问后端要清单（这是「读」）。
   useEffect(() => {
-    let alive = true
-
-    api
-      .me()
-      .then((me) => {
-        if (!alive) return
-        setUser(me)
-        return api.listMemos()
-      })
-      .then((list) => {
-        if (alive && list) setItems(list)
-      })
-      .catch((err) => {
-        if (!alive) return
-        if (err.status !== 401) {
-          setAuthNotice('无法连接后端：' + err.message)
-        }
-      })
-
-    return () => {
-      alive = false
-    }
+    fetchMemos()
+      .then(setItems)
+      .catch(() => setNotice('清单加载失败：确认后端在 8080 端口跑着'))
   }, [])
 
-  // 组件卸载时清掉提示条的定时器
-  useEffect(() => {
-    return () => clearTimeout(toastTimer.current)
-  }, [])
+  async function handleKeyDown(event) {
+    if (event.key !== 'Enter') return
 
-  function notify(message) {
-    setToast(message)
-    clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(''), 3000)
-  }
+    const title = text.trim()
+    if (!title) return
 
-  // 重新拉一次全量列表：写操作成功之后，以服务端返回为准
-  async function refresh() {
-    const list = await api.listMemos()
-    setItems(list)
-  }
-
-  // 所有写操作的统一兜底：401 回登录卡，其余冒一条提示
-  async function run(action) {
     try {
-      await action()
-      return true
-    } catch (err) {
-      if (err.status === 401) {
-        setUser(null)
-        setItems([])
-        setAuthNotice('登录已过期，请重新登录')
-      } else {
-        notify('操作失败：' + err.message)
-      }
-      return false
+      await createMemo(title) // 先写进服务器
+      setItems(await fetchMemos()) // 再拉一次全量，以服务端为准
+      setText('') // 只有真存进去了才清空输入框
+      setNotice('')
+    } catch {
+      // 失败时保留输入框里的字，别让用户白打一遍
+      setNotice('添加失败：确认后端在运行')
     }
   }
 
-  // 登录 / 注册。失败时把错误抛给表单，由表单显示在输入框下方。
-  async function submitAuth(mode, values) {
-    const nextUser =
-      mode === 'register'
-        ? await api.register(values.username, values.password)
-        : await api.login(values.username, values.password)
-
-    setUser(nextUser)
-    setAuthNotice('')
-    await run(refresh)
+  // 改一条：map 遍历，命中就造新对象
+  function toggle(id) {
+    setItems(
+      items.map((item) =>
+        item.id === id ? { ...item, done: !item.done } : item,
+      ),
+    )
   }
 
-  async function logout() {
-    try {
-      await api.logout()
-    } catch (err) {
-      // 网络失败也要清本地：安全优先，别留下上一个人的界面
-      if (err.status !== 401) console.error(err)
-    }
-    setUser(null)
-    setItems([])
-    setAuthNotice('')
+  // 删一条：filter 问「谁该留下」，而不是「谁该删掉」
+  function remove(id) {
+    setItems(items.filter((item) => item.id !== id))
   }
 
-  function addTodo(title) {
-    return run(async () => {
-      await api.createMemo({ title: title, content: '', done: false })
-      await refresh()
-    })
-  }
-
-  function toggleTodo(todo) {
-    run(async () => {
-      // PUT 是整体替换，title / content 必须原样带回
-      await api.updateMemo(todo.id, {
-        title: todo.title,
-        content: todo.content,
-        done: !todo.done,
-      })
-      await refresh()
-    })
-  }
-
-  function deleteTodo(id) {
-    run(async () => {
-      await api.deleteMemo(id)
-      await refresh()
-    })
-  }
-
+  // 还是 filter，只是换了条件：留下「没完成」的，等于清掉已完成的
   function clearDone() {
-    run(async () => {
-      // 先取快照再逐条删：删的过程中 items 会被刷新换掉
-      const done = items.filter((todo) => todo.done)
-      for (const todo of done) {
-        await api.deleteMemo(todo.id)
-      }
-      await refresh()
-    })
+    setItems(items.filter((item) => !item.done))
   }
 
   return (
     <div className="container">
-      {user ? (
-        <TodoCard
-          user={user}
-          todos={items}
-          onAdd={addTodo}
-          onToggle={toggleTodo}
-          onDelete={deleteTodo}
-          onClearDone={clearDone}
-          onLogout={logout}
-        />
-      ) : (
-        <AuthCard notice={authNotice} onSubmit={submitAuth} />
-      )}
+      <div className="card">
+        <h1>待办清单</h1>
 
-      <Toast message={toast} />
+        {/* 只有出错时才显示这一行 */}
+        {notice && <p className="status">{notice}</p>}
+
+        <input
+          type="text"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="输入待办事项，按回车添加"
+        />
+
+        <ul>
+          {items.length === 0 && <li className="empty">还没有待办事项</li>}
+
+          {items.map((item) => (
+            <li key={item.id} className={item.done ? 'done' : ''}>
+              <input
+                type="checkbox"
+                checked={item.done}
+                onChange={() => toggle(item.id)}
+              />
+              <span className="text">{item.title}</span>
+
+              {/* type="button" 是防御性的：以后这段放进 <form> 里，
+                  不加的话按钮会变成「提交」，顺手把页面刷了 */}
+              <button
+                type="button"
+                className="del-btn"
+                onClick={() => remove(item.id)}
+                aria-label="删除这条待办"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        {/* 一条都没有时，统计没有意义，整块不渲染 */}
+        {items.length > 0 && (
+          <div className="footer">
+            <span>
+              共 {items.length} 项，未完成 {left} 项
+            </span>
+            <button type="button" className="clear-btn" onClick={clearDone}>
+              清除已完成
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

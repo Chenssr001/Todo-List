@@ -1,0 +1,120 @@
+/* 第三层：组件。只描述「卡片长什么样」，不管它放在哪。 */
+
+.card {
+  width: min(420px, 100%);
+  padding: 28px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 8%);
+}
+
+/* 注意：01-base 已经把 h1 的外边距清零了，所以这里要自己把间距加回来 */
+.card h1 {
+  margin-bottom: 12px;
+  font-size: 22px;
+}
+
+/* 只选文本框，不选后面的勾选框 —— 用 [type="text"] 把范围收窄 */
+.card input[type="text"] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit; /* 继承外层字体，否则输入框会用系统默认的那套 */
+  background: #fff;
+}
+
+/* 列表：去掉圆点，行与行之间用细线隔开 */
+.card ul {
+  margin-top: 16px;
+  list-style: none;
+}
+
+.card li {
+  display: flex; /* 勾选框和文字排成一行 */
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+/* 勾选框本身 */
+.card li input {
+  width: 16px;
+  height: 16px;
+  accent-color: #6366f1; /* 勾上之后的颜色，一行搞定 */
+  cursor: pointer;
+}
+
+/* 完成的条目：文字变灰 + 划掉 */
+.card li.done .text {
+  color: #9ca3af;
+  text-decoration: line-through;
+}
+
+/* 文字占满中间，把删除按钮挤到最右边 */
+.card li .text {
+  flex: 1;
+  word-break: break-word;
+}
+
+/* 删除按钮：平时很淡，鼠标移上去才醒目 */
+.card li .del-btn {
+  border: none;
+  background: none;
+  color: #cbd5e1;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.card li .del-btn:hover {
+  color: #ef4444;
+  background: #fef2f2;
+}
+
+.card li:last-child {
+  border-bottom: none;
+}
+
+/* 「还没有待办事项」这一行 */
+.card li.empty {
+  color: #9ca3af;
+  font-size: 14px;
+}
+
+/* 底部统计条：左边文字，右边按钮 */
+.card .footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+/* 「清除已完成」做成文字按钮，不抢删除按钮的注意力 */
+.card .clear-btn {
+  border: none;
+  background: none;
+  color: #6366f1;
+  font: inherit;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.card .clear-btn:hover {
+  text-decoration: underline;
+}
+
+/* 加载失败时的提示行，比正文小一号 */
+.card .status {
+  margin-bottom: 14px;
+  color: #b45309;
+  font-size: 13px;
+}
