@@ -5,12 +5,29 @@ import { useEffect, useState } from 'react'
 // 组件只管说「我要一份清单」「我要加一条」，不参与拼 URL、查状态码、解析 JSON。
 
 async function request(url, options) {
-  const res = await fetch(url, options)
+  let res
 
-  // fetch 只在网络故障时抛错，404 / 500 都算「收到响应」，必须自己看
-  if (!res.ok) throw new Error('HTTP ' + res.status)
+  try {
+    res = await fetch(url, options)
+  } catch {
+    // 第一种失败：网络层就没通。后端没启动、断网、端口被拦，都走这里。
+    throw new Error('连不上后端，确认 go run 还在跑')
+  }
 
-  // 204 是「成功但没有正文」（删除常用），硬解析 JSON 会报错
+  if (!res.ok) {
+    // 第二种失败：服务器回应了，但这次操作不成功（400 / 404 / 500 ...）。
+    // 后端会把原因放在 {"error": "..."} 里，尽量把它读出来。
+    let message = 'HTTP ' + res.status
+    try {
+      const body = await res.json()
+      if (body && body.error) message = body.error
+    } catch {
+      // 响应体不是 JSON（比如网关返回了一张 HTML 错误页），保留状态码
+    }
+    throw new Error(message)
+  }
+
+  // 204 是「成功但没有正文」（删除成功就是这样），硬解析 JSON 会报错
   return res.status === 204 ? null : res.json()
 }
 
@@ -24,6 +41,19 @@ function createMemo(title) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title }),
   })
+}
+
+function updateMemo(id, input) {
+  return request('/api/memos/' + id, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+}
+
+function deleteMemo(id) {
+  // DELETE 不需要请求体：删哪一条，路径里已经说清楚了
+  return request('/api/memos/' + id, { method: 'DELETE' })
 }
 
 // ---------- 组件 ----------
@@ -40,43 +70,61 @@ export default function App() {
   useEffect(() => {
     fetchMemos()
       .then(setItems)
-      .catch(() => setNotice('清单加载失败：确认后端在 8080 端口跑着'))
+      .catch((err) => setNotice('清单加载失败：' + err.message))
   }, [])
 
+  // 写操作的统一流程：先发请求，成功后再拉一次全量。
+  // 返回 true / false，调用方靠它决定「要不要清输入框」。
+  // 后端数据库一旦变动，前端需要“读”以实现状态同步
+  async function run(action) {
+    try {
+      await action()
+      setItems(await fetchMemos()) // 以服务端为准，界面永远等于数据库
+      setNotice('')
+      return true
+    } catch (err) {
+      // 直接用错误自己带的原因，不再统一糊一句「确认后端在运行」
+      setNotice(err.message)
+      return false
+    }
+  }
+
+
+  
   async function handleKeyDown(event) {
     if (event.key !== 'Enter') return
 
     const title = text.trim()
     if (!title) return
 
-    try {
-      await createMemo(title) // 先写进服务器
-      setItems(await fetchMemos()) // 再拉一次全量，以服务端为准
-      setText('') // 只有真存进去了才清空输入框
-      setNotice('')
-    } catch {
-      // 失败时保留输入框里的字，别让用户白打一遍
-      setNotice('添加失败：确认后端在运行')
-    }
+    // 只有真存进去了才清空输入框，失败时保留用户打的字
+    const ok = await run(() => createMemo(title))
+    if (ok) setText('')
   }
 
-  // 改一条：map 遍历，命中就造新对象
-  function toggle(id) {
-    setItems(
-      items.map((item) =>
-        item.id === id ? { ...item, done: !item.done } : item,
-      ),
+  // 勾选：接后端。PUT 是整体替换，所以 title 必须原样带回去
+  function toggle(item) {
+    return run(() =>
+      updateMemo(item.id, { title: item.title, done: !item.done }),
     )
   }
 
-  // 删一条：filter 问「谁该留下」，而不是「谁该删掉」
+  // 删一条：接后端，成功后再拉全量
   function remove(id) {
-    setItems(items.filter((item) => item.id !== id))
+    return run(() => deleteMemo(id))
   }
 
-  // 还是 filter，只是换了条件：留下「没完成」的，等于清掉已完成的
+  // 清除已完成：没有「批量删除」接口，只能对每一条发一次 DELETE
   function clearDone() {
-    setItems(items.filter((item) => !item.done))
+    // 先拍快照，再照着名单删。
+    // 边循环边看 items 是不行的 —— 删的过程中 items 会被刷新换掉。
+    const done = items.filter((item) => item.done)
+
+    return run(async () => {
+      for (const item of done) {
+        await deleteMemo(item.id)
+      }
+    })
   }
 
   return (
@@ -103,7 +151,7 @@ export default function App() {
               <input
                 type="checkbox"
                 checked={item.done}
-                onChange={() => toggle(item.id)}
+                onChange={() => toggle(item)}
               />
               <span className="text">{item.title}</span>
 
